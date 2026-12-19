@@ -1,0 +1,596 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Finals grade calculator</title>
+<meta name="claude:search" content="A finals-season grade calculator. Enter each assessment's weight and score, set how much the final is worth, and it shows the score needed on the final for each letter grade, plus the grade if the final is skipped. Handles a final that replaces a midterm, best-of-two grading schemes, several courses and pasted lists of marks. Bold red-orange answer-sheet look, like a scantron, with a big readout and a what-if slider.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#121110);--paper:light-dark(#fff3ec,#1c1716);--ink:light-dark(#1a1716,#f5efeb);
+--mute:light-dark(#6c5f58,#ab9f98);--red:light-dark(#d23d1c,#ff6c47);--band:light-dark(#e04a26,#a5301a);
+--line:light-dark(#f0c3b2,#4a322b);--soft:light-dark(#fde0d4,#2c1f1b);--field:light-dark(#ffffff,#141211);
+--grey:light-dark(#b8aca6,#5d524d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:16px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip;font-variant-numeric:tabular-nums}
+.wrap{max-width:1240px;margin:0 auto;padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px))}
+.top{background:var(--band);color:#fff;padding-block:clamp(22px,3.5vw,44px) 0}
+h1{font-size:clamp(32px,5.2vw,52px);line-height:1.05;font-weight:800;margin:0 0 6px;letter-spacing:-.02em}
+.top p{margin:0 0 18px;max-width:60ch;opacity:.92}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:0;scrollbar-width:none}
+.tabs button{flex:none;height:44px;padding:0 18px;border:0;border-radius:14px 14px 0 0;font:700 15px Archivo,system-ui,sans-serif;background:rgba(255,255,255,.16);color:#fff;cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--bg);color:var(--ink)}
+.tabs button.add{background:transparent;border:1.5px dashed rgba(255,255,255,.6);border-bottom:0}
+main.wrap{display:grid;gap:24px;padding-block:24px 120px}
+@media(min-width:960px){main.wrap{grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);align-items:start;padding-bottom:56px}.results{position:sticky;top:16px}}
+.col{display:grid;gap:18px}
+.card{background:var(--paper);border-radius:20px;padding:clamp(16px,2.4vw,24px)}
+h2{font-size:21px;line-height:1.2;margin:0 0 12px;font-weight:800}
+h3{font-size:16px;margin:18px 0 8px;font-weight:700}
+label,.lab{font-size:14px;font-weight:600;color:var(--mute)}
+input,select,textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--field);border:1.5px solid var(--line);border-radius:12px;width:100%}
+input,select{height:44px;padding:0 12px}
+textarea{padding:10px 12px;resize:vertical}
+input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible,summary:focus-visible{outline:3px solid color-mix(in srgb,var(--red) 45%,transparent);outline-offset:1px;border-color:var(--red)}
+input[aria-invalid=true]{border-color:var(--red);background:var(--soft)}
+input::placeholder{color:var(--grey)}
+.cname{font-size:24px;font-weight:800;height:52px;border-width:0 0 2px;border-radius:0;background:transparent;padding:0 2px}
+.btn{height:44px;padding:0 16px;border-radius:999px;border:1.5px solid var(--red);color:var(--red);background:transparent;font:700 15px Archivo,system-ui,sans-serif;cursor:pointer}
+.btn.solid{background:var(--red);color:#fff}
+.link{background:none;border:0;color:var(--mute);font:500 14px Archivo,system-ui,sans-serif;text-decoration:underline;cursor:pointer;padding:10px 0;min-height:44px}
+.note{font-size:14px;color:var(--mute);margin:6px 0 0}
+.tip{font-size:14px;color:var(--mute);margin:12px 0 0}
+.row{display:grid;grid-template-columns:minmax(0,1fr) 84px 150px 44px;gap:8px;align-items:center;margin-bottom:8px}
+.rows.b .row{grid-template-columns:minmax(0,1fr) 78px 130px 78px 44px}
+.row.hd{margin-bottom:4px}.row.hd span{font-size:13px;font-weight:700;color:var(--mute)}
+.row .x{width:44px;height:44px;border:0;border-radius:12px;background:transparent;color:var(--mute);font-size:22px;cursor:pointer}
+.row .x:hover{background:var(--soft);color:var(--red)}
+.row .pc{font-size:13px;color:var(--mute);grid-column:1/-1;margin:-4px 0 2px 2px;display:none}
+@media(max-width:600px){.row,.rows.b .row{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) 44px;padding:10px;background:var(--bg);border-radius:14px}
+.rows.b .row{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) minmax(0,1fr) 44px}
+.row .nm{grid-column:1/-1}.row.hd{display:none}}
+.quick{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.quick button{height:44px;padding:0 14px;border-radius:999px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);font:600 15px Archivo,system-ui,sans-serif;cursor:pointer}
+.quick button:hover{border-color:var(--red);color:var(--red)}
+details{margin-top:14px;border-top:1.5px dashed var(--line);padding-top:6px}
+summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center;color:var(--red)}
+.prow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+.fgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px}
+.fgrid label{display:block;margin-bottom:4px}
+.unit{position:relative}.unit input{padding-right:34px}.unit::after{content:"%";position:absolute;right:12px;top:10px;color:var(--mute)}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{flex:1 1 160px;min-height:44px;padding:8px 12px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);font:600 15px Archivo,system-ui,sans-serif;cursor:pointer;text-align:left}
+.seg button[aria-pressed=true]{border-color:var(--red);background:var(--red);color:#fff}
+.extra{margin-top:12px}
+.warn{margin:12px 0 0;padding:10px 14px;border-radius:12px;background:var(--soft);color:var(--ink);font-size:15px}
+.warn:empty{display:none}
+.trow{display:grid;grid-template-columns:minmax(0,1fr) 110px 44px;gap:8px;margin-bottom:8px}
+/* results */
+.res{background:var(--ink);color:var(--bg);padding:clamp(18px,2.8vw,30px)}
+.goals{display:flex;flex-wrap:wrap;gap:8px}
+.bub{min-width:44px;height:44px;padding:0 12px;border-radius:999px;border:2px solid currentColor;background:transparent;color:inherit;font:800 16px Archivo,system-ui,sans-serif;cursor:pointer;opacity:.7}
+.bub[aria-pressed=true]{background:var(--red);border-color:var(--red);color:#fff;opacity:1}
+.lead{margin:20px 0 0;font-size:18px;font-weight:600}
+.readout{font-size:clamp(64px,11vw,120px);line-height:1;font-weight:800;letter-spacing:-.04em;color:var(--red);margin:4px 0}
+.readout.over{color:var(--grey);text-decoration:line-through;text-decoration-thickness:6px}
+.sub{margin:0;opacity:.85;max-width:52ch}
+.scale{position:relative;height:118px;margin:26px 4px 0}
+.scale .tr{position:absolute;left:0;right:0;bottom:26px;height:10px;border-radius:5px;background:color-mix(in srgb,var(--bg) 22%,transparent)}
+.scale .fill{position:absolute;left:0;bottom:26px;height:10px;border-radius:5px;background:var(--red)}
+.scale .tk{position:absolute;bottom:0;font-size:13px;opacity:.7;transform:translateX(-50%)}
+.mk{position:absolute;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center}
+.mk b{display:block;white-space:nowrap;font-size:13px;font-weight:800;padding:3px 8px;border-radius:999px;background:var(--bg);color:var(--ink)}
+.mk i{display:block;width:2px;background:color-mix(in srgb,var(--bg) 55%,transparent)}
+.mk.on b{background:var(--red);color:#fff}
+.mk.out b{background:transparent;color:inherit;opacity:.6;border:1.5px dashed currentColor}
+.wi{margin-top:18px;padding-top:16px;border-top:1.5px solid color-mix(in srgb,var(--bg) 20%,transparent)}
+.wi label{color:inherit;font-size:16px;opacity:.9}
+.wi input{accent-color:var(--red);height:44px;padding:0;border:0;background:transparent}
+.wir{font-size:22px;font-weight:800;margin:0}
+.wir span{color:var(--red)}
+.tl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;align-items:center;padding:10px 0;border-bottom:1.5px solid var(--line)}
+.tl:last-child{border-bottom:0}
+.tl .b{grid-row:span 2;width:46px;height:46px;border-radius:50%;border:2.5px solid var(--red);display:grid;place-items:center;font-weight:800;font-size:15px;color:var(--red)}
+.tl.lock .b{background:var(--red);color:#fff}
+.tl.out .b{border-color:var(--grey);color:var(--grey);border-style:dashed}
+.tl .t{font-weight:700}.tl .t em{font-style:normal;color:var(--mute);font-weight:500}
+.tl .bar{height:8px;border-radius:4px;background:var(--soft);overflow:hidden}
+.tl .bar span{display:block;height:100%;background:var(--red);border-radius:4px}
+.tl.out .bar span{background:var(--grey)}
+.rcpt{background:var(--bg);border-radius:14px;padding:16px 18px;border:1.5px dashed var(--line);font-size:16px}
+.rcpt p{margin:0 0 6px}.rcpt p:last-child{margin:0}
+.rcpt .lazy{margin-top:10px;padding-top:10px;border-top:1.5px dashed var(--line);font-weight:700}
+.rcpt .quip{color:var(--red);font-weight:700}
+.dock{position:fixed;left:0;right:0;bottom:0;z-index:5;background:var(--ink);color:var(--bg);display:flex;gap:12px;justify-content:space-between;align-items:center;padding:10px max(16px,env(safe-area-inset-left,0px)) calc(10px + env(safe-area-inset-bottom,0px));border:0;width:100%;font:600 15px Archivo,system-ui,sans-serif;text-align:left;cursor:pointer}
+.dock b{color:var(--red);font-size:20px}
+@media(min-width:960px){.dock{display:none}}
+.toast{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);z-index:6;background:var(--ink);color:var(--bg);border-radius:999px;padding:6px 6px 6px 18px;display:flex;gap:12px;align-items:center;max-width:calc(100% - 32px);box-shadow:0 6px 24px rgba(0,0,0,.25)}
+.toast[hidden]{display:none}
+.toast button{height:40px;border-radius:999px;border:0;background:var(--red);color:#fff;font:700 15px Archivo,system-ui,sans-serif;padding:0 16px;cursor:pointer}
+@media(min-width:960px){.toast{bottom:24px}}
+footer{font-size:14px;color:var(--mute);padding-bottom:24px}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <h1>Finals grade calculator</h1>
+    <p>Type in what you've got, and see exactly what you need on the final.</p>
+    <nav class="tabs" id="tabs" role="tablist" aria-label="Courses"></nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="col">
+    <section class="card">
+      <label class="lab" for="cname">Course</label>
+      <input id="cname" class="cname" autocomplete="off" placeholder="Course name">
+      <p class="note" id="snote" hidden>These are the sample marks from your script. Swap in your own.</p>
+      <h2 style="margin-top:18px">Assessments</h2>
+      <div class="rows" id="rows"></div>
+      <div class="quick" id="quick" aria-label="Quick add">
+        <button data-q="Assignment|10">+ Assignment</button>
+        <button data-q="Quiz|5">+ Quiz</button>
+        <button data-q="Midterm|25">+ Midterm</button>
+        <button data-q="Lab|10">+ Lab</button>
+        <button data-q="Project|20">+ Project</button>
+        <button data-q="Participation|5">+ Participation</button>
+        <button data-q="|">+ Blank row</button>
+      </div>
+      <p class="tip">Scores can be 87, 87% or 41/50. Put several in one box, like 18/20 9/10 44/50, and they're averaged. Leave a score blank if it hasn't happened yet, and it's counted along with the final. Press Enter to jump to the next box.</p>
+      <details id="paste">
+        <summary>Paste a list of marks</summary>
+        <label for="ptext">One per line: name, weight, score. Tabs, commas or spaces all work, so you can paste straight from a spreadsheet.</label>
+        <textarea id="ptext" rows="5" placeholder="Midterm, 25, 98&#10;Quiz 1	10	18/20&#10;Assignment 3 15 41/50"></textarea>
+        <div class="prow"><button class="btn solid" id="padd">Add rows</button><button class="btn" id="prep">Replace all rows</button><span class="note" id="pmsg" role="status"></span></div>
+      </details>
+    </section>
+
+    <section class="card">
+      <h2>The final</h2>
+      <div class="fgrid">
+        <div><label for="fw">Final is worth</label><div class="unit"><input id="fw" inputmode="decimal" autocomplete="off"></div><p class="note" id="fnote"></p></div>
+        <div><label for="fmin">Must score at least (optional)</label><div class="unit"><input id="fmin" inputmode="decimal" autocomplete="off" placeholder="No minimum"></div><p class="note">For courses where you have to pass the final itself.</p></div>
+      </div>
+      <h3>How the final counts</h3>
+      <div class="seg" id="seg">
+        <button data-s="one" aria-pressed="true">Just one scheme</button>
+        <button data-s="replace" aria-pressed="false">Final can replace a midterm</button>
+        <button data-s="best" aria-pressed="false">Better of two schemes</button>
+      </div>
+      <div class="extra" id="extra"></div>
+      <p class="warn" id="warn" role="status"></p>
+    </section>
+
+    <section class="card">
+      <h2>Grade targets</h2>
+      <div id="targets"></div>
+      <div class="prow">
+        <button class="btn" id="tadd">Add a target</button>
+        <button class="btn" id="tmc">Full letter scale</button>
+        <button class="btn" id="tdef">Just A, A-, B, pass</button>
+      </div>
+    </section>
+    <button class="link" id="delc">Delete this course</button>
+  </div>
+
+  <div class="col results" id="results">
+    <section class="card res" aria-live="polite">
+      <div class="goals" id="goals" aria-label="Pick a target"></div>
+      <p class="lead" id="glead"></p>
+      <div class="readout" id="gnum"></div>
+      <p class="sub" id="gsub"></p>
+      <div class="scale" id="scale" aria-hidden="true"></div>
+      <div class="wi">
+        <label for="wi">If I get <output id="wio">70</output>% on the final</label>
+        <input type="range" id="wi" min="0" max="100" step="1" value="70">
+        <p class="wir" id="wir"></p>
+      </div>
+    </section>
+    <section class="card">
+      <h2>Every target</h2>
+      <div id="tlist"></div>
+    </section>
+    <section class="card">
+      <h2>The verdict</h2>
+      <div class="rcpt" id="rcpt"></div>
+      <div class="prow"><button class="btn solid" id="copy">Copy</button><span class="note" id="cmsg" role="status"></span></div>
+    </section>
+  </div>
+</main>
+<div class="wrap"><footer>Everything you type is saved in this browser only.</footer></div>
+
+<button class="dock" id="dock" type="button"></button>
+<div class="toast" id="toast" hidden><span id="tmsg"></span><button id="undo" type="button">Undo</button></div>
+
+<script>
+{
+/*CALC*/
+const num = v => { if (v == null) return null; const t = String(v).trim().replace(/%/g, ''); if (!t) return null; const x = Number(t); return isFinite(x) ? x : NaN; };
+const score = v => {
+  const t = String(v == null ? '' : v).trim().replace(/\s*\/\s*/g, '/').replace(/%/g, '');
+  if (!t) return null;
+  const parts = t.split(/[\s,;]+/).filter(Boolean);
+  let sum = 0;
+  for (const p of parts) {
+    let x;
+    if (p.includes('/')) { const [a, b] = p.split('/').map(Number); x = b > 0 ? a / b * 100 : NaN; }
+    else x = Number(p);
+    if (!isFinite(x)) return NaN;
+    sum += x;
+  }
+  return sum / parts.length;
+};
+function calc(c) {
+  const rows = c.rows.map(r => ({ id: r.id, n: r.n, w: num(r.w), s: score(r.s), b: num(r.b) }));
+  const W = r => (r.w > 0 ? r.w : 0);
+  const sumA = rows.reduce((a, r) => a + W(r), 0);
+  const fwIn = num(c.fw);
+  const autoF = fwIn == null || Number.isNaN(fwIn);
+  const fA = autoF ? Math.max(0, 100 - sumA) : Math.max(0, fwIn);
+  const mk = (name, ws, fw) => {
+    let earned = 0, pend = 0, graded = 0;
+    rows.forEach((r, i) => {
+      const w = ws[i]; if (!(w > 0)) return;
+      if (r.s == null || Number.isNaN(r.s)) pend += w; else { earned += w * r.s / 100; graded += w; }
+    });
+    return { name, earned, R: fw + pend, fw, pend, graded, total: ws.reduce((a, w) => a + (w > 0 ? w : 0), 0) + fw };
+  };
+  const sc = [mk('your weights', rows.map(W), fA)];
+  let repName = '';
+  if (c.scheme === 'replace') {
+    const i = rows.findIndex(r => r.id === c.rep);
+    if (i >= 0 && W(rows[i]) > 0) {
+      const ws = rows.map(W); const x = ws[i]; ws[i] = 0; repName = rows[i].n || 'that assessment';
+      sc.push(mk('the final replacing ' + repName, ws, fA + x));
+    }
+  }
+  let fB = null, sumB = 0, autoB = true;
+  if (c.scheme === 'best') {
+    const wb = rows.map(r => (r.b > 0 ? r.b : 0)); sumB = wb.reduce((a, b) => a + b, 0);
+    const fbIn = num(c.fb); autoB = fbIn == null || Number.isNaN(fbIn);
+    fB = autoB ? Math.max(0, 100 - sumB) : Math.max(0, fbIn);
+    sc.push(mk('Plan B', wb, fB));
+  }
+  const m = num(c.min); const mf = m > 0 ? m : 0;
+  const gradeAt = f => Math.max(...sc.map(s => s.earned + s.R * f / 100));
+  const need = T => {
+    let v = Infinity, via = 0;
+    sc.forEach((s, i) => { const x = s.R > 0 ? (T - s.earned) / s.R * 100 : (s.earned >= T ? -Infinity : Infinity); if (x < v) { v = x; via = i; } });
+    if (mf > 0 && v < mf) v = mf;
+    return { v, via };
+  };
+  const s0 = sc[0];
+  return { rows, sumA, fA, autoF, fB, sumB, autoB, sc, need, gradeAt, mf, repName,
+    skip: gradeAt(0), avg: s0.graded > 0 ? s0.earned / s0.graded * 100 : null,
+    bad: rows.some(r => Number.isNaN(r.w) || Number.isNaN(r.s) || (c.scheme === 'best' && Number.isNaN(r.b))) };
+}
+const r1 = x => { // rounds like Python's round(x, 1): exact ties go to the even digit
+  const n = x * 10, f = Math.floor(n), d = n - f;
+  const r = Math.abs(d - 0.5) < 1e-9 ? (f % 2 === 0 ? f : f + 1) : Math.round(n);
+  return (r / 10).toFixed(1);
+};
+const art = l => (/^[aefhilmnorsx]/i.test(l) && !/^(one|uni|eu)/i.test(l) ? 'an ' : 'a ') + l;
+const isPass = t => /pass/i.test(t.l);
+function lines(c, k) {
+  const ts = [...c.targets].sort((a, b) => b.c - a.c);
+  const out = ts.map(t => {
+    const { v } = k.need(t.c);
+    const lab = isPass(t) ? `What you need to pass (${t.c}%)` : `What you need for ${art(t.l)}`;
+    const val = !isFinite(v) ? (v > 0 ? 'not possible' : 'nothing') : r1(v) + '%';
+    const tag = isFinite(v) ? (v <= 0 ? ' (already locked in)' : v > 100 ? ' (not happening)' : '') : '';
+    return lab + ': ' + val + tag;
+  });
+  return { out, lazy: `Current grade if your lazy ass skipped the final: ${r1(k.skip)}%` };
+}
+function parseList(txt) {
+  const isN = s => /^\d*\.?\d+%?$/.test(s) || /^\d*\.?\d+\s*\/\s*\d*\.?\d+$/.test(s);
+  const out = [];
+  for (let line of txt.split(/\r?\n/)) {
+    line = line.trim(); if (!line) continue;
+    const segs = line.split(/\t|,|\|/).map(s => s.trim()).filter(Boolean);
+    let n = '', w = '', s = '';
+    if (segs.length >= 2) {
+      let i = 0;
+      if (!isN(segs[0].split(/\s+/)[0]) || segs.length === 1) { n = segs[0]; i = 1; }
+      w = segs[i] || ''; s = segs.slice(i + 1).join(' ');
+    } else {
+      const tk = line.split(/\s+/); const nums = [];
+      while (tk.length && isN(tk[tk.length - 1]) && nums.length < 2) nums.unshift(tk.pop());
+      n = tk.join(' ');
+      if (nums.length === 2) { [w, s] = nums; if (/%$/.test(s) && !/%$/.test(w) && !s.includes('/')) [w, s] = [s, w]; }
+      else if (nums.length === 1) w = nums[0];
+    }
+    if (!/\d/.test(line) && /weight|score|grade|mark/i.test(line)) continue;
+    out.push({ n, w: w.replace('%', '').trim(), s: s.trim() });
+  }
+  return out;
+}
+/*END*/
+
+const KEY = 'finals-grade-calc-v1';
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const uid = () => Math.random().toString(36).slice(2, 10);
+const DEF = [['A', 85], ['A-', 80], ['B', 70], ['Pass', 50]];
+const FULL = [['A', 85], ['A-', 80], ['B+', 75], ['B', 70], ['B-', 65], ['C+', 60], ['C', 55], ['D (pass)', 50]];
+const tg = a => a.map(([l, c]) => ({ id: uid(), l, c }));
+const row = (n = '', w = '', s = '') => ({ id: uid(), n, w, s, b: '' });
+const course = (name, rows) => ({ id: uid(), name, rows: rows || [row()], fw: '', fb: '', min: '', scheme: 'one', rep: '', targets: tg(DEF), goal: '', wi: 70 });
+
+let st = null;
+try { st = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
+if (!st || !Array.isArray(st.courses) || !st.courses.length) {
+  const c = course('Sample course', [row('Midterm 1', '25', '98'), row('Midterm 2', '25', '70')]);
+  c.sample = true;
+  st = { active: c.id, courses: [c] };
+}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} };
+const cur = () => st.courses.find(c => c.id === st.active) || st.courses[0];
+
+let undoFn = null, toastT = 0;
+function toast(msg, fn) {
+  undoFn = fn; $('#tmsg').textContent = msg; $('#toast').hidden = false;
+  clearTimeout(toastT); toastT = setTimeout(() => { $('#toast').hidden = true; undoFn = null; }, 7000);
+}
+
+function renderTabs() {
+  const c = cur();
+  $('#tabs').innerHTML = st.courses.map(x =>
+    `<button role="tab" data-c="${esc(x.id)}" aria-selected="${x.id === c.id}">${esc(x.name || 'Untitled')}</button>`).join('') +
+    `<button class="add" id="cadd">+ Course</button>`;
+}
+
+function renderRows() {
+  const c = cur(), b = c.scheme === 'best';
+  $('#rows').className = 'rows' + (b ? ' b' : '');
+  $('#rows').innerHTML =
+    `<div class="row hd"><span>Name</span><span>Weight %</span><span>Score</span>${b ? '<span>Plan B %</span>' : ''}<span></span></div>` +
+    c.rows.map((r, i) => `<div class="row" data-id="${esc(r.id)}">
+      <input class="nm" data-f="n" id="n-${esc(r.id)}" value="${esc(r.n)}" placeholder="Assessment ${i + 1}" aria-label="Name" autocomplete="off">
+      <input data-f="w" id="w-${esc(r.id)}" value="${esc(r.w)}" placeholder="Weight %" inputmode="decimal" aria-label="Weight percent" autocomplete="off">
+      <input data-f="s" id="s-${esc(r.id)}" value="${esc(r.s)}" placeholder="Score or blank" aria-label="Score" autocomplete="off">
+      ${b ? `<input data-f="b" id="b-${esc(r.id)}" value="${esc(r.b)}" placeholder="Plan B %" inputmode="decimal" aria-label="Plan B weight" autocomplete="off">` : ''}
+      <button class="x" data-del="${esc(r.id)}" aria-label="Remove row">×</button>
+      <span class="pc" data-pc></span></div>`).join('');
+  markInvalid();
+}
+
+function markInvalid() {
+  const c = cur();
+  for (const r of c.rows) {
+    const el = id => document.getElementById(id + '-' + r.id);
+    const w = el('w'), s = el('s'), b = el('b');
+    if (w) w.setAttribute('aria-invalid', Number.isNaN(num(r.w)) || num(r.w) < 0);
+    if (s) s.setAttribute('aria-invalid', Number.isNaN(score(r.s)));
+    if (b) b.setAttribute('aria-invalid', Number.isNaN(num(r.b)));
+  }
+}
+
+function renderSettings() {
+  const c = cur();
+  $('#cname').value = c.name;
+  $('#snote').hidden = !c.sample;
+  $('#fw').value = c.fw; $('#fmin').value = c.min;
+  document.querySelectorAll('#seg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.s === c.scheme));
+  let h = '';
+  if (c.scheme === 'replace') {
+    const opts = c.rows.filter(r => r.n || r.w);
+    if (!c.rep || !c.rows.some(r => r.id === c.rep)) { // default: the weakest midterm, else the weakest graded row
+      const sc = r => { const v = score(r.s); return v == null || Number.isNaN(v) ? 999 : v; };
+      const pool = opts.filter(r => /mid/i.test(r.n)); const pick = [...(pool.length ? pool : opts)].sort((a, b) => sc(a) - sc(b))[0];
+      c.rep = pick ? pick.id : '';
+    }
+    h = `<label for="rep">Which one can the final replace?</label>
+      <select id="rep">${opts.map(r => `<option value="${esc(r.id)}"${r.id === c.rep ? ' selected' : ''}>${esc(r.n || 'Unnamed')} (${esc(r.w || 0)}%)</option>`).join('')}</select>
+      <p class="note">If your final score beats it, its weight moves onto the final. You get whichever works out better.</p>`;
+  } else if (c.scheme === 'best') {
+    h = `<div class="fgrid"><div><label for="fb">Plan B final is worth</label><div class="unit"><input id="fb" inputmode="decimal" value="${esc(c.fb)}" autocomplete="off"></div><p class="note" id="fbnote"></p></div></div>
+      <p class="note">Fill in the Plan B column above with the other weighting, like a 0% midterm. You get whichever scheme gives the higher grade.</p>`;
+  }
+  $('#extra').innerHTML = h;
+  renderTargets();
+}
+
+function renderTargets() {
+  const c = cur();
+  $('#targets').innerHTML = c.targets.map(t => `<div class="trow" data-t="${esc(t.id)}">
+    <input data-tf="l" value="${esc(t.l)}" aria-label="Target name" autocomplete="off">
+    <div class="unit"><input data-tf="c" value="${esc(t.c)}" inputmode="decimal" aria-label="Cutoff percent" autocomplete="off"></div>
+    <button class="x" data-tdel="${esc(t.id)}" aria-label="Remove target" style="width:44px;height:44px;border:0;background:transparent;color:var(--mute);font-size:22px;cursor:pointer">×</button></div>`).join('');
+}
+
+function fmtNeed(v) { return !isFinite(v) ? (v > 0 ? 'Not possible' : '0%') : v <= 0 ? '0%' : r1(v) + '%'; }
+
+function renderResults() {
+  const c = cur(), k = calc(c);
+  const ts = [...c.targets].filter(t => isFinite(Number(t.c))).sort((a, b) => b.c - a.c);
+  const N = ts.map(t => ({ t, ...k.need(Number(t.c)) }));
+  let g = N.find(x => x.t.id === c.goal) || N.find(x => x.v <= 100) || N[N.length - 1];
+  // notes on final weight
+  $('#fw').placeholder = 'Auto: ' + r1(k.fA).replace('.0', '');
+  $('#fnote').textContent = k.autoF ? `Set automatically to whatever's left: ${r1(k.fA).replace('.0', '')}%.` : 'Clear it to set it automatically.';
+  const fbn = $('#fbnote'), fb = $('#fb');
+  if (fb) { fb.placeholder = 'Auto: ' + r1(k.fB).replace('.0', ''); fbn.textContent = k.autoB ? `Whatever's left after Plan B: ${r1(k.fB).replace('.0', '')}%.` : 'Clear it to set it automatically.'; }
+  // warnings
+  const w = [];
+  const tot = k.sc[0].total;
+  if (k.autoF && k.sumA > 100.001) w.push(`Your assessments already add up to ${r1(k.sumA)}%, so there's no room left for the final.`);
+  else if (!k.autoF && Math.abs(tot - 100) > 0.01) w.push(`Your weights plus the final add up to ${r1(tot)}%, not 100%. Clear the final's box to fill the gap automatically.`);
+  if (c.scheme === 'best' && Math.abs(k.sc[k.sc.length - 1].total - 100) > 0.01) w.push(`Plan B adds up to ${r1(k.sc[k.sc.length - 1].total)}%, not 100%.`);
+  if (c.scheme === 'replace' && k.sc.length < 2) w.push('Pick an assessment with a weight for the final to replace.');
+  if (k.bad) w.push("A box highlighted in red doesn't read as a number. Scores look like 87, 87% or 41/50.");
+  if (k.sc[0].R <= 0) w.push('The final is worth 0%, so nothing you do on it changes your grade.');
+  $('#warn').textContent = w.join(' ');
+
+  // goal chips
+  $('#goals').innerHTML = N.map(x => `<button class="bub" data-goal="${esc(x.t.id)}" aria-pressed="${g && x.t.id === g.t.id}">${esc(x.t.l)}</button>`).join('');
+  if (g) {
+    const v = g.v, l = isPass(g.t) ? 'pass' : art(g.t.l);
+    const gl = $('#glead'), gn = $('#gnum'), gs = $('#gsub');
+    gn.className = 'readout';
+    if (!isFinite(v) && v > 0) { gl.textContent = `To get ${l}`; gn.textContent = 'No way'; gs.textContent = "There's nothing left to score, and you're not there."; }
+    else if (v <= 0) { gl.textContent = isPass(g.t) ? "You've already passed" : `You've already locked in ${l}`; gn.textContent = '0%'; gs.textContent = 'Even a zero on the final keeps it. Not that you should try.'; }
+    else {
+      gl.textContent = isPass(g.t) ? `To pass (${g.t.c}%) you need` : `For ${l} you need`;
+      gn.textContent = r1(v) + '%';
+      if (v > 100) { gn.className = 'readout over'; const nb = N.find(x => x.v <= 100); gs.textContent = `That's over 100%, so it's out of reach.` + (nb ? ` ${isPass(nb.t) ? 'Passing' : art(nb.t.l).replace(/^a/, 'A')} needs ${fmtNeed(nb.v)}.` : ''); }
+      else {
+        const s = k.sc[g.via], wt = r1(s.R).replace('.0', '');
+        gs.textContent = (s.pend > 0 ? `On the final and everything still blank, worth ${wt}% together.` : `On a final worth ${wt}%.`) +
+          (g.via > 0 ? ` That's with ${s.name}.` : '') + (k.avg != null ? ` You're averaging ${r1(k.avg)}% on what's graded so far.` : '');
+      }
+    }
+  }
+  // scale
+  const ms = N.map(x => ({ x, p: Math.max(0, Math.min(100, isFinite(x.v) ? x.v : (x.v > 0 ? 100 : 0))) })).sort((a, b) => a.p - b.p);
+  const lvl = [];
+  ms.forEach((m, i) => { let L = 0; for (let j = i - 1; j >= 0; j--) if (m.p - ms[j].p < 11 && lvl[j] === L) L++; m.L = Math.min(L, 3); lvl[i] = m.L; });
+  const wi = Number(c.wi) || 0;
+  $('#scale').innerHTML = `<div class="tr"></div><div class="fill" style="width:${wi}%"></div>` +
+    [0, 25, 50, 75, 100].map(t => `<span class="tk" style="left:${t}%">${t}</span>`).join('') +
+    ms.map(m => {
+      const v = m.x.v, out = v > 100, lock = v <= 0;
+      const txt = esc(m.x.t.l) + ' ' + (out ? '>100' : lock ? 'locked' : Math.round(v));
+      return `<div class="mk${g && m.x.t.id === g.t.id ? ' on' : ''}${out ? ' out' : ''}" style="left:${m.p}%;bottom:36px"><b>${txt}</b><i style="height:${8 + m.L * 26}px"></i></div>`;
+    }).join('');
+  // what-if
+  $('#wi').value = wi; $('#wio').textContent = wi;
+  const gr = k.gradeAt(wi);
+  const let_ = ts.find(t => gr >= Number(t.c) - 1e-9);
+  const failMin = k.mf > 0 && wi < k.mf;
+  $('#wir').innerHTML = `Course grade <span>${r1(gr)}%</span>` + (failMin ? ', but you miss the final\'s minimum' : let_ ? `, that's ${esc(isPass(let_) ? 'a pass' : art(let_.l))}` : ", that's below every target");
+  // list
+  $('#tlist').innerHTML = N.map(x => {
+    const v = x.v, cls = v <= 0 ? 'lock' : v > 100 ? 'out' : '';
+    const word = !isFinite(v) && v > 0 ? 'Not possible' : v <= 0 ? 'Locked in already' : v > 100 ? `Out of reach <em>(would need ${r1(v)}%)</em>` : `Need ${r1(v)}% <em>${x.via > 0 ? 'with ' + esc(k.sc[x.via].name) : 'on the final'}</em>`;
+    const bw = v <= 0 ? 100 : Math.max(0, Math.min(100, isFinite(v) ? v : 100));
+    return `<div class="tl ${cls}"><div class="b">${esc(x.t.l.replace(/ \(pass\)/i, ''))}</div><div class="t">${word}</div><div class="bar"><span style="width:${bw}%"></span></div></div>`;
+  }).join('');
+  // verdict
+  const L = lines(c, k);
+  const passT = N.filter(x => isPass(x.t)).pop() || N[N.length - 1];
+  const reach = N.find(x => x.v <= 100);
+  let quip = '';
+  if (!N.length) quip = 'Add a target to see what you need.';
+  else if (passT && passT.v <= 0 && N[0].v <= 0) quip = "Everything's locked in. The final is a victory lap.";
+  else if (passT && passT.v <= 0) quip = "You've already passed. Everything from here is bragging rights.";
+  else if (passT && passT.v > 100) quip = "Even 100% won't pass this one. Worth a chat with the prof about options.";
+  else if (N[0].v > 100 && reach) quip = `${art(N[0].t.l).replace(/^a/, 'A')} is off the table, but ${isPass(reach.t) ? 'a pass' : art(reach.t.l)} is yours for ${r1(reach.v)}%.`;
+  else if (N[0].v <= 100) quip = `Everything's still in play. ${r1(N[0].v)}% and the top grade is yours.`;
+  $('#rcpt').innerHTML = L.out.map(s => `<p>${esc(s)}</p>`).join('') + `<p class="lazy">${esc(L.lazy)}</p>` + (quip ? `<p class="quip">${esc(quip)}</p>` : '');
+  $('#rcpt').dataset.text = (c.name ? c.name + '\n' : '') + L.out.join('\n') + '\n' + L.lazy + (quip ? '\n' + quip : '');
+  // dock
+  $('#dock').innerHTML = g ? `<span>${esc(c.name || 'This course')}: ${esc(isPass(g.t) ? 'pass' : g.t.l)} needs</span><b>${esc(fmtNeed(g.v))}</b>` : '<span>Add a target</span>';
+}
+
+function renderAll() { renderTabs(); renderRows(); renderSettings(); renderResults(); }
+const changed = () => { const c = cur(); if (c.sample) { c.sample = false; $('#snote').hidden = true; } save(); renderResults(); };
+
+// events
+$('#tabs').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.id === 'cadd') { const c = course('Course ' + (st.courses.length + 1)); st.courses.push(c); st.active = c.id; save(); renderAll(); $('#cname').focus(); $('#cname').select(); return; }
+  st.active = b.dataset.c; save(); renderAll();
+});
+$('#cname').addEventListener('input', e => { cur().name = e.target.value; changed(); renderTabs(); });
+$('#rows').addEventListener('input', e => {
+  const f = e.target.dataset.f, rw = e.target.closest('.row'); if (!f || !rw) return;
+  const r = cur().rows.find(x => x.id === rw.dataset.id); if (!r) return;
+  r[f] = e.target.value; markInvalid(); changed();
+  if (cur().scheme === 'replace' && (f === 'n' || f === 'w')) { const sel = $('#rep'); if (sel && document.activeElement !== sel) renderSettings(); }
+});
+$('#rows').addEventListener('click', e => {
+  const id = e.target.dataset.del; if (!id) return;
+  const c = cur(), i = c.rows.findIndex(r => r.id === id); if (i < 0) return;
+  const [gone] = c.rows.splice(i, 1);
+  if (!c.rows.length) c.rows.push(row());
+  changed(); renderRows(); renderSettings(); renderResults();
+  toast(`Removed ${gone.n || 'row'}`, () => { const cc = st.courses.find(x => x.id === c.id); if (!cc) return; cc.rows = cc.rows.filter(r => r.n || r.w || r.s || r.b); cc.rows.splice(Math.min(i, cc.rows.length), 0, gone); save(); renderAll(); });
+});
+$('#rows').addEventListener('keydown', e => {
+  if (e.key !== 'Enter' || e.target.tagName !== 'INPUT') return;
+  e.preventDefault();
+  const all = [...document.querySelectorAll('#rows input')]; const i = all.indexOf(e.target);
+  if (i < all.length - 1) { all[i + 1].focus(); all[i + 1].select(); }
+  else addRow('', '');
+});
+function addRow(name, w) {
+  const c = cur();
+  let n = name;
+  if (name && name !== 'Participation') { const k = c.rows.filter(r => r.n.toLowerCase().startsWith(name.toLowerCase())).length; n = name + ' ' + (k + 1); }
+  const blank = c.rows.length && !c.rows[c.rows.length - 1].n && !c.rows[c.rows.length - 1].w && !c.rows[c.rows.length - 1].s;
+  const r = blank ? c.rows[c.rows.length - 1] : row();
+  r.n = n; r.w = w || '';
+  if (!blank) c.rows.push(r);
+  changed(); renderRows(); renderSettings(); renderResults();
+  const el = document.getElementById((name ? (w ? 's-' : 'w-') : 'n-') + r.id);
+  if (el) { el.focus(); el.select(); }
+}
+$('#quick').addEventListener('click', e => { const q = e.target.dataset.q; if (q == null) return; const [n, w] = q.split('|'); addRow(n, w); });
+const doPaste = replace => {
+  const list = parseList($('#ptext').value);
+  if (!list.length) { $('#pmsg').textContent = 'Nothing to add yet.'; return; }
+  const c = cur(), before = c.rows.map(r => ({ ...r }));
+  const add = list.map(x => ({ ...row(x.n, x.w, x.s) }));
+  if (replace) c.rows = add; else c.rows = c.rows.filter(r => r.n || r.w || r.s).concat(add);
+  $('#ptext').value = ''; $('#pmsg').textContent = `Added ${add.length} row${add.length > 1 ? 's' : ''}.`;
+  changed(); renderRows(); renderSettings(); renderResults();
+  toast(replace ? 'Replaced your rows' : `Added ${add.length} rows`, () => { const cc = st.courses.find(x => x.id === c.id); if (cc) { cc.rows = before; save(); renderAll(); } });
+};
+$('#padd').addEventListener('click', () => doPaste(false));
+$('#prep').addEventListener('click', () => doPaste(true));
+$('#fw').addEventListener('input', e => { cur().fw = e.target.value; e.target.setAttribute('aria-invalid', Number.isNaN(num(e.target.value))); changed(); });
+$('#fmin').addEventListener('input', e => { cur().min = e.target.value; e.target.setAttribute('aria-invalid', Number.isNaN(num(e.target.value))); changed(); });
+$('#seg').addEventListener('click', e => { const s = e.target.closest('button')?.dataset.s; if (!s) return; const c = cur(); c.scheme = s;
+  if (s === 'best' && c.rows.every(r => !r.b)) { c.rows.forEach(r => { r.b = r.w; }); c.fb = c.fw; } // start Plan B as a copy to tweak
+  changed(); renderRows(); renderSettings(); renderResults(); });
+$('#extra').addEventListener('input', e => {
+  if (e.target.id === 'rep') cur().rep = e.target.value;
+  if (e.target.id === 'fb') cur().fb = e.target.value;
+  changed();
+});
+$('#extra').addEventListener('change', e => { if (e.target.id === 'rep') { cur().rep = e.target.value; changed(); } });
+$('#targets').addEventListener('input', e => {
+  const f = e.target.dataset.tf, tr = e.target.closest('.trow'); if (!f) return;
+  const t = cur().targets.find(x => x.id === tr.dataset.t); if (!t) return;
+  if (f === 'c') { const v = num(e.target.value); e.target.setAttribute('aria-invalid', v == null || Number.isNaN(v)); if (v != null && !Number.isNaN(v)) t.c = v; }
+  else t.l = e.target.value;
+  changed();
+});
+$('#targets').addEventListener('click', e => {
+  const id = e.target.dataset.tdel; if (!id) return;
+  const c = cur(), i = c.targets.findIndex(t => t.id === id); const [gone] = c.targets.splice(i, 1);
+  save(); renderTargets(); renderResults();
+  toast(`Removed ${gone.l}`, () => { c.targets.splice(i, 0, gone); save(); renderTargets(); renderResults(); });
+});
+$('#tadd').addEventListener('click', () => { cur().targets.push({ id: uid(), l: 'Goal', c: 90 }); save(); renderTargets(); renderResults(); const ins = document.querySelectorAll('#targets input[data-tf=l]'); ins[ins.length - 1].select(); ins[ins.length - 1].focus(); });
+$('#tmc').addEventListener('click', () => { cur().targets = tg(FULL); save(); renderTargets(); renderResults(); });
+$('#tdef').addEventListener('click', () => { cur().targets = tg(DEF); save(); renderTargets(); renderResults(); });
+$('#goals').addEventListener('click', e => { const id = e.target.dataset.goal; if (!id) return; cur().goal = id; save(); renderResults(); });
+$('#wi').addEventListener('input', e => { cur().wi = Number(e.target.value); save(); renderResults(); });
+$('#delc').addEventListener('click', () => {
+  const i = st.courses.findIndex(c => c.id === st.active); const [gone] = st.courses.splice(i, 1);
+  if (!st.courses.length) st.courses.push(course('Course 1'));
+  st.active = st.courses[Math.max(0, i - 1)].id; save(); renderAll();
+  toast(`Deleted ${gone.name || 'course'}`, () => { st.courses.splice(i, 0, gone); st.active = gone.id; save(); renderAll(); });
+});
+$('#undo').addEventListener('click', () => { const f = undoFn; undoFn = null; $('#toast').hidden = true; if (f) f(); });
+$('#dock').addEventListener('click', () => $('#results').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }));
+$('#copy').addEventListener('click', () => {
+  const t = $('#rcpt').dataset.text || '';
+  const ok = () => { $('#cmsg').textContent = 'Copied.'; };
+  const fallback = () => { const ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta); ta.select(); let r = false; try { r = document.execCommand('copy'); } catch (e) {} ta.remove(); $('#cmsg').textContent = r ? 'Copied.' : "Couldn't copy here. Select the text and copy it yourself."; };
+  try { navigator.clipboard.writeText(t).then(ok, fallback); } catch (e) { fallback(); }
+});
+
+renderAll();
+}
+</script>
+</body>
+</html>
